@@ -32,6 +32,11 @@ Class GlfSoundBus
     Public Property Get Volume(): Volume = m_volume: End Property
     Public Property Let Volume(input): m_volume = input: End Property
 
+    'True while a sound with this key is on the bus and has not stopped
+    Public Function IsPlaying(sound_key)
+        IsPlaying = m_current_sounds.Exists(sound_key)
+    End Function
+
     Public Property Let Debug(value)
         m_debug = value
     End Property
