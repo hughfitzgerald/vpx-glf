@@ -31,3 +31,10 @@ Sub TB_HostTick()
     Glf_GameTimer_Timer
     TB_Timer_Timer
 End Sub
+
+' Sound buses call these. The test bed has no sounds to play.
+Sub PlaySound(name, loopcount, volume, pan, randompitch, pitch, usesame, restart, fadefront)
+End Sub
+
+Sub StopSound(name)
+End Sub

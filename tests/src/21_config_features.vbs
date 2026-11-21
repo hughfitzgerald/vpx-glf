@@ -16,6 +16,7 @@ Sub TB_ConfigureFeatures()
     TB_Feature "carousel", "TB_ConfigCarousel"
     TB_Feature "attract", "TB_ConfigAttract"
     TB_Feature "match", "TB_ConfigMatch"
+    TB_Feature "sounds", "TB_ConfigSounds"
 End Sub
 
 Sub TB_Feature(feature, config_sub)
@@ -171,5 +172,50 @@ Sub TB_ConfigMatch()
     With EnableGlfMatch()
         .MatchPercentage = 50
         .DisplayTimeMs = 300
+    End With
+End Sub
+
+'Two long sounds on one bus, each with a play item and a stop item that post
+'events when stopped. The sounds outlast any scenario, so they only stop when
+'a scenario stops them.
+Sub TB_ConfigSounds()
+    CreateGlfSoundBus "tb"
+    With CreateGlfSound("tb_snd_a")
+        .File = "tb_snd_a"
+        .Bus = "tb"
+        .Duration = 600000
+    End With
+    With CreateGlfSound("tb_snd_b")
+        .File = "tb_snd_b"
+        .Bus = "tb"
+        .Duration = 600000
+    End With
+    With CreateGlfMode("tb_sounds", 670)
+        .StartEvents = Array("tb_start_sounds")
+        .StopEvents = Array("tb_stop_sounds")
+        With .SoundPlayer()
+            With .EventName("tb_snd_play_a")
+                .Key = "key_tb_play_a"
+                .Sound = "tb_snd_a"
+                .EventsWhenStopped = Array("tb_snd_a_stopped")
+            End With
+            With .EventName("tb_snd_play_b")
+                .Key = "key_tb_play_b"
+                .Sound = "tb_snd_b"
+                .EventsWhenStopped = Array("tb_snd_b_stopped")
+            End With
+            With .EventName("tb_snd_stop_a")
+                .Key = "key_tb_stop_a"
+                .Sound = "tb_snd_a"
+                .Action = "stop"
+                .EventsWhenStopped = Array("tb_snd_stop_a_done")
+            End With
+            With .EventName("tb_snd_stop_b")
+                .Key = "key_tb_stop_b"
+                .Sound = "tb_snd_b"
+                .Action = "stop"
+                .EventsWhenStopped = Array("tb_snd_stop_b_done")
+            End With
+        End With
     End With
 End Sub
