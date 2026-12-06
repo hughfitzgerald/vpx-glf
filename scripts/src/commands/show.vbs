@@ -215,7 +215,17 @@ Class GlfRunningShow
     Public Sub Play()
         'Play the show.
         Log "Playing show: " & m_show_name & " With Key: " & m_key
-        GlfShowStepHandler(Array(Me))
+        Dim sync_ms : sync_ms = m_show_settings.SyncMs
+        If sync_ms > 0 Then
+            ' MPF sync_ms: hold the first step until the next multiple of sync_ms on the
+            ' global clock so shows sharing a sync_ms value run in phase. As in MPF, a
+            ' start that lands exactly on a boundary waits a full sync_ms period.
+            Dim sync_delay : sync_delay = sync_ms - (gametime Mod sync_ms)
+            Log "Syncing show: " & m_show_name & " start delayed " & sync_delay & "ms (sync_ms: " & sync_ms & ")"
+            SetDelay m_show_name & "_" & m_key, "GlfShowStepHandler", Array(Me), sync_delay
+        Else
+            GlfShowStepHandler(Array(Me))
+        End If
     End Sub
 
     Public Sub StopRunningShow()

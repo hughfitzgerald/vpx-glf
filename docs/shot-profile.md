@@ -86,7 +86,7 @@ End With
   - `Show`: Name of the show to play for this state
   - `Loops`: Number of times to loop the show (Default: 1)
   - `Speed`: Speed multiplier for the show (Default: 1)
-  - `SyncMs`: Synchronization time in milliseconds (Default: 0)
+  - `SyncMs`: Delays the show's start until the next multiple of this many milliseconds on the game clock, so shows started at different times with the same `SyncMs` stay in step (for example, flashing lit shots in a shot group). If the start lands exactly on a multiple, the show waits one full period, as in MPF. `0` starts the show immediately (Default: 0)
   - `Key`: Unique key for the state, used for show identification
   - `Tokens`: Dictionary of tokens to pass to the show
 
