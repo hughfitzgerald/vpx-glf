@@ -132,6 +132,7 @@ git cherry-pick <commit id>
 | `feat/attract` | `EnableGlfAttract()` (builds on `feat/carousel`) |
 | `feat/match` | `EnableGlfMatch()`: the end-of-game match |
 | `fix/ball-number-at-turn-start` | The `ball` player variable goes up when the next turn starts, as in MPF, and the game ends when the last player finishes ball `balls_per_game` (builds on `feat/game-players`) |
+| `feat/sync-ms` | `SyncMs` on show players and shot profile states holds a show's start until the next multiple of `SyncMs` on the game clock, as MPF's `sync_ms` does, so shows sharing a value stay in step |
 
 ## Upstream's ball device rewrite (November 2026)
 
