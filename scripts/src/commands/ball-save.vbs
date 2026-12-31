@@ -100,7 +100,7 @@ Class BallSave
         m_timer_started = False
         Log "Disabling..."
         RemovePinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain"
-        RemoveDelay "_ball_save_"&m_name&"_disable"
+        RemoveDelay m_name&"_disable"
         RemoveDelay m_name&"_grace_period"
         RemoveDelay m_name&"_hurry_up_time"
             
