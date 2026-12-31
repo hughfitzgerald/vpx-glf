@@ -72,7 +72,9 @@ Class GlfShotProfile
         For Each evt in m_states.Keys
             Set state = StateForIndex(x)
             yaml = yaml & "     - name: " & StateName(x) & vbCrLf
-            yaml = yaml & "       show: " & state.Show.Name & vbCrLf
+            If Not IsNull(state.Show) Then
+                yaml = yaml & "       show: " & state.Show.Name & vbCrLf
+            End If
             yaml = yaml & "       loops: " & m_states(evt).Loops & vbCrLf
             yaml = yaml & "       speed: " & m_states(evt).Speed & vbCrLf
             yaml = yaml & "       sync_ms: " & m_states(evt).SyncMs & vbCrLf
