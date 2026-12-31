@@ -3083,7 +3083,7 @@ End Function
 
 With CreateGlfShow("on")
 	With .AddStep(Null, Null, -1)
-		.Lights = Array("(lights)|100")
+		.Lights = Array("(lights)|100|ffffff")
 	End With
 End With
 
@@ -3095,7 +3095,7 @@ End With
 
 With CreateGlfShow("flash")
 	With .AddStep(Null, Null, 1)
-		.Lights = Array("(lights)|100")
+		.Lights = Array("(lights)|100|ffffff")
 	End With
 	With .AddStep(Null, Null, 1)
 		.Lights = Array("(lights)|100|000000")
