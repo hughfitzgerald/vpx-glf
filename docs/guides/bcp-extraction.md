@@ -96,6 +96,8 @@ The standalone API v1 provides:
 | `SendPlayerVariable(name, value, previous, playerNum)` | Explicit one-based player identity |
 | `SendMachineVariable(name, value, previous)`, `SendEvent(name, kwargs)` | Variable and trigger messages |
 
+The client's `PlayWidget` can only play. GLF's own `bcpController.PlayWidget` takes two more arguments, `action` and `kwargs`; when there is an action other than `play`, or there are values to send, the GLF adapter builds the message itself and uses `Send`. See the [widget player](../widget-player.md).
+
 Contexts remain verbatim in the standalone client. Native empty queues return `Array()`; disconnected reads and legacy empty queues can return `Empty`. Only missing-member errors select the legacy read API; real read errors propagate. `Connected` reflects local setup, not remote health. The client owns no timers or automatic reconnection.
 
 ## Choosing a native transport

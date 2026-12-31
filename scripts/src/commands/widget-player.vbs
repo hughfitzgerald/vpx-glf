@@ -54,12 +54,15 @@ Class GlfWidgetPlayer
         Next
     End Sub
 
-    Public Function Play(evt)
+    Public Function Play(evt, kwargs)
         Play = Empty
         If m_events(evt).Evaluate() Then
             'Fire Widget
             If useBcp = True Then
-                bcpController.PlayWidget m_eventValues(evt).Widget, m_mode, m_events(evt).EventName, m_priority+m_eventValues(evt).Priority, m_eventValues(evt).Expire
+                ' Switch events carry a ball and some others a plain value. Only named values can fill in a widget.
+                Dim widget_kwargs : widget_kwargs = Null
+                If Glf_IsKwargs(kwargs) Then Set widget_kwargs = kwargs
+                bcpController.PlayWidget m_eventValues(evt).Widget, m_mode, m_events(evt).EventName, m_priority+m_eventValues(evt).Priority, m_eventValues(evt).Expire, m_eventValues(evt).Action, widget_kwargs
             End If
         End If
     End Function
@@ -100,7 +103,7 @@ Function WidgetPlayerEventHandler(args)
         Case "deactivate"
             widget_player.Deactivate
         Case "play"
-            widget_player.Play(ownProps(2))
+            widget_player.Play ownProps(2), kwargs
     End Select
     If IsObject(args(1)) Then
         Set WidgetPlayerEventHandler = kwargs

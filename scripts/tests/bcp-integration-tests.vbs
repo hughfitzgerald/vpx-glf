@@ -24,6 +24,7 @@ bcpDisplaySettings.Add "dmdstyle", True
 Select Case scenario
     Case "game": GameScenario
     Case "media": MediaScenario
+    Case "widgets": WidgetScenario
     Case "legacy": LegacyScenario
     Case "options": OptionsScenario
     Case "timer": TimerScenario
@@ -138,8 +139,8 @@ Sub MediaScenario()
     bcpController.PlaySlide "base", "mode_some_mode_name", "start", "play", 2.5, 110, kwargs
     bcpController.PlaySlide "base", "mode_base", "", "remove", 0, 100, Null
     bcpController.RemoveSlide "base"
-    bcpController.PlayWidget "score", "mode_some_mode_name", "", 20, Empty
-    bcpController.PlayWidget "score", "mode_base", "", 20, 1.5
+    bcpController.PlayWidget "score", "mode_some_mode_name", "", 20, Empty, "play", Null
+    bcpController.PlayWidget "score", "mode_base", "", 20, 1.5, "play", Null
     bcpController.PlaySound "music", "mode_some_mode_name", "", 100
     bcpController.StopSound "music"
     bcpController.SlidesClear "mode_some_mode_name"
@@ -158,7 +159,7 @@ Sub MediaScenario()
     mode.SlidePlayer.Play "show_slide", kwargs
     Set widget = mode.WidgetPlayer.EventName("show_widget")
     widget.Widget = "score": widget.Priority = 20
-    mode.WidgetPlayer.Play "show_widget"
+    mode.WidgetPlayer.Play "show_widget", Null
     Dim show, showSettings, runningShow
     Set show = New TestShow
     show.Step.SlidesInStep.Add "slide", slide
@@ -181,6 +182,53 @@ Sub MediaScenario()
     glf_production_mode = True: bcpExeName = "table.exe"
     Connect
     Check transport.Connection = "build|5050|table.exe", "production connection"
+End Sub
+
+' The action of a widget and the values of its event
+Sub WidgetScenario()
+    Connect
+    transport.Messages.RemoveAll
+    Dim mode, widget, kwargs, ball
+    Set mode = (New Mode)("ramps", 100)
+    Set widget = mode.WidgetPlayer.EventName("show_widget")
+    widget.Widget = "score": widget.Priority = 20: widget.Expire = 2
+    Set widget = mode.WidgetPlayer.EventName("remove_widget")
+    widget.Widget = "score": widget.Action = "remove"
+
+    Set kwargs = GlfKwargs()
+    kwargs.Add "value", 7
+    kwargs.Add "label", "a""b\c" & vbLf & "d"
+    kwargs.Add "lit", True
+    kwargs.Add "priority", 999
+    kwargs.Add "ball", New TestTrough
+    kwargs.Add "none", Null
+    WidgetPlayerEventHandler Array(Array("play", mode.WidgetPlayer, "show_widget"), kwargs, "show_widget")
+    CheckLast "trigger?json={""name"": ""widgets_play"", ""settings"": {""score"": {""action"": ""play"", ""expire"": 2, ""x"": 0, ""y"": 0}}, ""context"": ""ramps"", ""calling_context"": ""show_widget"", ""priority"": 120, ""value"": 7, ""label"": ""a\""b\\c\nd"", ""lit"": true, ""none"": null}", "widget gets the event's values"
+
+    WidgetPlayerEventHandler Array(Array("play", mode.WidgetPlayer, "remove_widget"), Null, "remove_widget")
+    CheckLast "trigger?json={""name"": ""widgets_play"", ""settings"": {""score"": {""action"": ""remove"", ""expire"": null, ""x"": 0, ""y"": 0}}, ""context"": ""ramps"", ""calling_context"": ""remove_widget"", ""priority"": 100}", "remove is passed on"
+
+    ' A switch event carries the ball, not a dictionary
+    Set ball = New TestTrough
+    WidgetPlayerEventHandler Array(Array("play", mode.WidgetPlayer, "show_widget"), ball, "show_widget")
+    CheckLast "trigger?json={""name"": ""widgets_play"", ""settings"": {""score"": {""action"": ""play"", ""expire"": 2 , ""x"": 0, ""y"": 0}}, ""context"": ""ramps"", ""calling_context"": ""show_widget"", ""priority"": 120}", "widget on a switch event"
+
+    ' From a show
+    Dim show, showSettings, runningShow
+    Set show = New TestShow
+    show.Step.WidgetsInStep.Add "widget", widget
+    Set showSettings = New TestShowSettings: Set showSettings.Show = show
+    Set runningShow = New TestRunningShow: Set runningShow.ShowSettings = showSettings
+    runningShow.Mode = "mode_ramps": runningShow.Priority = 100
+    GlfShowStepHandler Array(runningShow)
+    CheckLast "trigger?json={""name"": ""widgets_play"", ""settings"": {""score"": {""action"": ""remove"", ""expire"": null, ""x"": 0, ""y"": 0}}, ""context"": ""ramps"", ""calling_context"": """", ""priority"": 105}", "remove from a show"
+
+    Check Glf_BcpKwargsJson(Array(1)) = "", "a plain value has no names"
+    Check transport.Messages.Count = 4, "one message each"
+End Sub
+Sub CheckLast(expected, label)
+    Dim actual: actual = transport.Messages(transport.Messages.Count - 1)
+    Check actual = expected, label & ": " & actual
 End Sub
 
 Sub LegacyScenario()

@@ -65,8 +65,17 @@ Class GlfVpxBcpController
         If m_connected Then m_bcpController.StopSound sound
     End Sub
 
-    Public Sub PlayWidget(widget, context, calling_context, priorty, expire)
-        If m_connected Then m_bcpController.PlayWidget widget, Replace(context, "mode_", ""), calling_context, priorty, expire
+    Public Sub PlayWidget(widget, context, calling_context, priorty, expire, action, kwargs)
+        If m_connected = False Then Exit Sub
+        Dim kwargs_json : kwargs_json = Glf_BcpKwargsJson(kwargs)
+        If action = "play" And kwargs_json = "" Then
+            m_bcpController.PlayWidget widget, Replace(context, "mode_", ""), calling_context, priorty, expire
+            Exit Sub
+        End If
+        ' Script API v1 of the client can only play a widget, without values, so this message is built here.
+        Dim expire_json : expire_json = "null"
+        If Not IsEmpty(expire) Then expire_json = Glf_BcpJsonValue(expire)
+        m_bcpController.Send "trigger?json={""name"": ""widgets_play"", ""settings"": {""" & widget & """: {""action"": """ & action & """, ""expire"": " & expire_json & ", ""x"": 0, ""y"": 0}}, ""context"": """ & Replace(context, "mode_", "") & """, ""calling_context"": """ & calling_context & """, ""priority"": " & priorty & kwargs_json & "}"
     End Sub
 
     Public Sub SlidesClear(context)
@@ -105,6 +114,48 @@ Class GlfVpxBcpController
         End If
     End Sub
 End Class
+
+' The values of an event as further members of a JSON message, each with a comma in
+' front. Leaves out what JSON cannot hold and the names the message itself uses.
+Function Glf_BcpKwargsJson(kwargs)
+    Dim key, value
+    Glf_BcpKwargsJson = ""
+    If Not Glf_IsKwargs(kwargs) Then Exit Function
+    Dim json : json = ""
+    For Each key In kwargs.Keys
+        Select Case key
+            Case "name", "settings", "context", "calling_context", "priority"
+            Case Else
+                If Not IsObject(kwargs(key)) Then
+                    value = Glf_BcpJsonValue(kwargs(key))
+                    If value <> "" Then json = json & ", """ & key & """: " & value
+                End If
+        End Select
+    Next
+    Glf_BcpKwargsJson = json
+End Function
+
+' Empty string for a value that JSON cannot hold
+Function Glf_BcpJsonValue(value)
+    Select Case VarType(value)
+        Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+            ' CStr writes the decimal sign of the user's locale
+            Glf_BcpJsonValue = Replace(CStr(value), ",", ".")
+        Case vbBoolean
+            If value Then : Glf_BcpJsonValue = "true" : Else : Glf_BcpJsonValue = "false" : End If
+        Case vbEmpty, vbNull
+            Glf_BcpJsonValue = "null"
+        Case vbString
+            Dim text : text = Replace(value, "\", "\\")
+            text = Replace(text, """", "\""")
+            text = Replace(text, vbCr, "\r")
+            text = Replace(text, vbLf, "\n")
+            text = Replace(text, vbTab, "\t")
+            Glf_BcpJsonValue = """" & text & """"
+        Case Else
+            Glf_BcpJsonValue = ""
+    End Select
+End Function
 
 Sub Glf_BcpSendPlayerVar(args)
     If useBcp=False Then

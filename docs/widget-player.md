@@ -23,13 +23,21 @@ Place this inside a mode and post `light_right_orbit` while it is active. `Expir
 | `Widget` | Empty | Name of the media resource to play |
 | `Priority` | 0 | Offset added to the mode's priority |
 | `Expire` | Empty | Sent as null when omitted; otherwise passed to media playback |
-| `Action` | `"play"` | Stored and exported, but not used by the current runtime playback path |
+| `Action` | `"play"` | Sent to the media controller. `"remove"` takes the widget away again |
 | `Debug` | False | Player debug flag |
+
+## Values of the event
+
+The named values an event carries are sent with the widget, as they are with a slide, so its text can show them. For an event posted with `value`, a widget can show `RAMP (value)`. Objects, and the names `name`, `settings`, `context`, `calling_context` and `priority`, are left out. A widget played from a show gets no values.
+
+## A media controller of your own
+
+GLF calls `bcpController.PlayWidget(widget, context, calling_context, priority, expire, action, kwargs)`. A table that puts its own object in `bcpController` must accept all seven arguments; `action` and `kwargs` were added at the end. `kwargs` is a dictionary, or `Null` when there are no values.
 
 ## Current runtime limits
 
-Playback requires `useBcp = True`. The implementation calls `bcpController.PlayWidget`, which always sends action `play` and position x=0, y=0. Setting `.Action = "remove"` does not currently remove a widget through this path. There are no widget-player position or token setters in this implementation.
+Playback requires `useBcp = True`. The position sent is always x=0, y=0. There are no widget-player position or token setters in this implementation.
 
-Deactivation removes event listeners; it does not send an explicit widget-removal command. Give temporary overlays an expiry and verify media-side context cleanup. Use the slide player's supported remove action for content that must be explicitly removed by GLF.
+Deactivation removes event listeners; it does not send an explicit widget-removal command. Give temporary overlays an expiry and verify media-side context cleanup.
 
 Source: `scripts/src/commands/widget-player.vbs` and `scripts/src/bcp/bcp.vbs`. Example: `scripts/src/game/modes/inlaneshot.vbs` in the example table; Dark Chaos also uses widgets in its base and feature modes.

@@ -2434,6 +2434,21 @@ Function GlfKwargs()
 	Set GlfKwargs = CreateObject("Scripting.Dictionary")
 End Function
 
+' Whether an event carries named values. Switch events carry a ball, and some
+' others a plain value. TypeName would say, but on a dictionary it can crash the
+' VBScript engine VPX uses on macOS and Linux.
+Function Glf_IsKwargs(kwargs)
+	Glf_IsKwargs = False
+	If Not IsObject(kwargs) Then Exit Function
+	Dim found
+	On Error Resume Next
+	Err.Clear
+	found = kwargs.Exists("")
+	Glf_IsKwargs = (Err.Number = 0)
+	Err.Clear
+	On Error GoTo 0
+End Function
+
 Function Glf_ConvertShow(show, tokens)
 
 	Dim showStep, light, lightsCount, x,tagLight, tagLights, lightParts, token, stepIdx
