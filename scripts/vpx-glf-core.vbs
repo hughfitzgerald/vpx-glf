@@ -5908,6 +5908,8 @@ Class GlfLightPlayer
     Private m_priority
     Private m_mode
     Private m_events
+    Private m_eventValues
+    Private m_light_events
     Private m_debug
     Private m_name
     Private m_value
@@ -5917,11 +5919,14 @@ Class GlfLightPlayer
     
     Public Property Get EventNames() : EventNames = m_events.Keys() : End Property    
     Public Property Get EventName(name)
-        If m_events.Exists(name) Then
-            Set EventName = m_events(name)
+        If m_eventValues.Exists(name) Then
+            Set EventName = m_eventValues(name)
         Else
+            Dim raw_name : raw_name = name
+            Dim newEvent : Set newEvent = (new GlfEvent)(raw_name)
+            m_events.Add newEvent.Raw, newEvent
             Dim new_event : Set new_event = (new GlfLightPlayerEventItem)()
-            m_events.Add name, new_event
+            m_eventValues.Add newEvent.Raw, new_event
             Set EventName = new_event
         End If
     End Property
@@ -5939,6 +5944,8 @@ Class GlfLightPlayer
         m_mode = mode.Name
         m_priority = mode.Priority
         Set m_events = CreateObject("Scripting.Dictionary")
+        Set m_eventValues = CreateObject("Scripting.Dictionary")
+        Set m_light_events = CreateObject("Scripting.Dictionary")
         
         Set m_base_device = (new GlfBaseModeDevice)(mode, "light_player", Me)
         Set Init = Me
@@ -5948,16 +5955,17 @@ Class GlfLightPlayer
         Dim evt
         For Each evt In m_events.Keys()
             Log "Adding Event Listener for event: " & evt
-            AddPinEventListener evt, m_mode & "_light_player_play", "LightPlayerEventHandler", m_priority, Array("play", Me, m_events(evt), evt)
+            AddPinEventListener m_events(evt).EventName, m_mode & "_" & evt & "_light_player_play", "LightPlayerEventHandler", m_priority+m_events(evt).Priority, Array("play", Me, m_eventValues(evt), evt)
         Next
     End Sub
 
     Public Sub Deactivate()
         Dim evt
         For Each evt In m_events.Keys()
-            RemovePinEventListener evt, m_mode & "_light_player_play"
-            PlayOff evt, m_events(evt)
+            RemovePinEventListener m_events(evt).EventName, m_mode & "_" & evt & "_light_player_play"
+            PlayOff evt, m_eventValues(evt)
         Next
+        m_light_events.RemoveAll
     End Sub
 
     Public Sub ReloadLights()
@@ -5967,8 +5975,8 @@ Class GlfLightPlayer
             Dim lightName, light,lightsCount,x,tagLight, tagLights
             'First get light counts
             lightsCount = 0
-            For Each lightName in m_events(evt).LightNames
-                Set light = m_events(evt).Lights(lightName)
+            For Each lightName in m_eventValues(evt).LightNames
+                Set light = m_eventValues(evt).Lights(lightName)
                 If Not glf_lightNames.Exists(lightName) Then
                     tagLights = glf_lightTags("T_"&lightName).Keys()
                     Log "Tag Lights: " & Join(tagLights)
@@ -5984,8 +5992,8 @@ Class GlfLightPlayer
             ReDim seqArray(lightsCount-1)
             x=0
             'Build Seq
-            For Each lightName in m_events(evt).LightNames
-                Set light = m_events(evt).Lights(lightName)
+            For Each lightName in m_eventValues(evt).LightNames
+                Set light = m_eventValues(evt).Lights(lightName)
 
                 If Not glf_lightNames.Exists(lightName) Then
                     tagLights = glf_lightTags("T_"&lightName).Keys()
@@ -5999,12 +6007,43 @@ Class GlfLightPlayer
                 End If
             Next
             Log "Light List: " & Join(seqArray)
-            m_events(evt).LightSeq = seqArray
+            m_eventValues(evt).LightSeq = seqArray
         Next   
     End Sub
 
     Public Sub Play(evt, lights)
+        If m_events(evt).Evaluate() = False Then
+            Exit Sub
+        End If
+
+        ' As in MPF, a light holds one color per light player: this event replaces
+        ' (or, with the color "stop", removes) what another event of the player set.
+        Dim light, lightName, taken_over
+        Set taken_over = CreateObject("Scripting.Dictionary")
+        For Each light In lights.LightSeq
+            lightName = Split(light, "|")(0)
+            If m_light_events.Exists(lightName) Then
+                If m_light_events(lightName) <> evt Then
+                    glf_lightStacks(lightName).PopByKey m_name & "_" & m_light_events(lightName)
+                    taken_over(lightName) = True
+                End If
+            End If
+            m_light_events(lightName) = evt
+        Next
+
         LightPlayerCallbackHandler evt, Array(lights.LightSeq), m_name, m_priority, True, 1, Empty
+
+        ' The handler compares with a stack that has already lost the old color, so
+        ' it can miss that the light itself still shows it.
+        Dim lightStack
+        For Each lightName In taken_over.Keys()
+            Set lightStack = glf_lightStacks(lightName)
+            If lightStack.IsEmpty() Then
+                Glf_SetLight lightName, "000000"
+            Else
+                Glf_SetLight lightName, lightStack.Peek()("Color")
+            End If
+        Next
     End Sub
 
     Public Sub PlayOff(evt, lights)
@@ -6023,7 +6062,7 @@ Class GlfLightPlayer
         If UBound(m_events.Keys) > -1 Then
             For Each key in m_events.keys
                 yaml = yaml & "  " & key & ": " & vbCrLf
-                yaml = yaml & m_events(key).ToYaml()
+                yaml = yaml & m_eventValues(key).ToYaml()
             Next
         End If
         ToYaml = yaml
@@ -6229,7 +6268,12 @@ Function LightPlayerCallbackHandler(key, lights, mode, priority, play, speed, co
 End Function
 
 Function LightPlayerEventHandler(args)
-    Dim ownProps : ownProps = args(0)
+    Dim ownProps, kwargs : ownProps = args(0)
+    If IsObject(args(1)) Then
+        Set kwargs = args(1)
+    Else
+        kwargs = args(1) 
+    End If
     Dim evt : evt = ownProps(0)
     Dim LightPlayer : Set LightPlayer = ownProps(1)
     Select Case evt
@@ -6240,7 +6284,11 @@ Function LightPlayerEventHandler(args)
         Case "play"
             LightPlayer.Play ownProps(3), ownProps(2)
     End Select
-    LightPlayerEventHandler = Null
+    If IsObject(args(1)) Then
+        Set LightPlayerEventHandler = kwargs
+    Else
+        LightPlayerEventHandler = kwargs
+    End If
 End Function
 
 Class GlfLightStack

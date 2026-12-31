@@ -56,10 +56,31 @@ With CreateGlfMode("mode_name", priority)
 End With
 ```
 
+### Conditions
+An event can carry a condition. The lights are only set when it is true.
+```vbscript
+With .EventName("ramp_hit{current_player.multiplier > 1}")
+    With .Lights("ramp_light")
+        .Color = "ff0000"
+    End With
+End With
+```
+
+### Several events for the same light
+A light holds one color per light player. When another event of the same light player sets the light, its color replaces the earlier one, and the color `stop` removes it, whichever event set it. What another mode or a show has set for that light is left alone.
+```vbscript
+With .EventName("lane_lit")
+    .Lights("lane_light").Color = "00ff00"
+End With
+With .EventName("lane_unlit")
+    .Lights("lane_light").Color = "stop"
+End With
+```
+
 ## Property Descriptions
 
 ### Light Settings
-- `Color`: Color of the light in RGB hex format (Default: "ffffff" - white)
+- `Color`: Color of the light in RGB hex format, or `stop` to remove the color this light player set (Default: "ffffff" - white)
 - `Fade`: Fade time in milliseconds (Default: Empty, meaning no fade)
 - `Priority`: Priority level for the light (Default: 0)
 
