@@ -170,7 +170,8 @@ Class GlfTilt
             Exit Sub
         End If
         glf_gametilted = True
-        m_balls_to_collect = glf_BIP
+        'Balls on the table, which a ball save in progress can make different from glf_BIP
+        m_balls_to_collect = glf_BIP + Glf_BallSaveExtraBalls()
         Log "Processing Tilt. Balls to collect: " & m_balls_to_collect
         DispatchPinEvent "tilt", Null
         AddPinEventListener GLF_BALL_ENDING, m_name & "_ball_ending", "TiltHandler", 20, Array("tilt_ball_ending", Me)
