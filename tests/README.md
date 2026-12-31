@@ -180,6 +180,7 @@ Ball search is enabled but never starts on its own. A scenario starts one with
 | `kickbacks` | Kickback `tb_kick` on switch `s_tb_kick`; enable with `tb_kick_on` |
 | `carousel` | Modes `tb_carousel` and `tb_carousel_empty` |
 | `attract` | The attract mode |
+| `early_ball_save` | Modes `tb_bs_one`, `tb_bs_many`, `tb_bs_two`, `tb_bs_last`, `tb_bs_wait`, `tb_bs_delay` and `tb_bs_timed` (start with `tb_start_bs_one` and so on), each with one ball save. `TB_Outlane` rolls a ball in play over the outlane switch that makes an early save |
 | `match` | The match mode, with a short display time. `glf_match.ForceRoll` fixes the draw |
 
 `TB_Kwarg(event, key)` returns one argument of the last watched event of that name.

@@ -2958,6 +2958,9 @@ Const GLF_INITIALS = "initials"
 '   glf_BIP should equal  total balls - balls in the trough - ball in the drain
 '                         - balls sitting in multiball lock devices
 '                         + glf_ball_audit_extra_balls (set by the table, normally 0)
+'                         - balls out that a ball save has accounted for (an early saved
+'                           ball that has yet to drain counts 1, a saved ball that has yet
+'                           to leave the trough counts -1)
 '
 ' Balls in the plunger lane, on the playfield and in ball holds all count as in
 ' play. A mismatch is written to the debug log once the ball positions have been
@@ -3059,10 +3062,11 @@ Function Glf_BallAuditSnapshot()
 		End If
 	Next
 
-	glf_ball_audit_expected = glf_troughSize - trough_balls - drain_balls - locked_balls + glf_ball_audit_extra_balls
+	Dim ball_save_balls : ball_save_balls = Glf_BallSaveExtraBalls()
+	glf_ball_audit_expected = glf_troughSize - trough_balls - drain_balls - locked_balls + glf_ball_audit_extra_balls - ball_save_balls
 	Glf_BallAuditSnapshot = "glf_BIP=" & glf_BIP & ", expected=" & glf_ball_audit_expected & _
 		" (total=" & glf_troughSize & ", trough=" & trough_balls & ", drain=" & drain_balls & _
-		", in lock devices=" & locked_balls & ", extra=" & glf_ball_audit_extra_balls & "). Held=" & held_balls & ". Devices:" & devices
+		", in lock devices=" & locked_balls & ", extra=" & glf_ball_audit_extra_balls & ", ball saves=" & ball_save_balls & "). Held=" & held_balls & ". Devices:" & devices
 End Function
 
 'Number of balls over a named kicker, or 0 if the table has no such object.

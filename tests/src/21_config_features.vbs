@@ -17,6 +17,7 @@ Sub TB_ConfigureFeatures()
     TB_Feature "attract", "TB_ConfigAttract"
     TB_Feature "match", "TB_ConfigMatch"
     TB_Feature "sounds", "TB_ConfigSounds"
+    TB_Feature "early_ball_save", "TB_ConfigBallSaves"
 End Sub
 
 Sub TB_Feature(feature, config_sub)
@@ -218,4 +219,87 @@ Sub TB_ConfigSounds()
             End With
         End With
     End With
+End Sub
+
+'Ball saves, one mode each. Every save is enabled by its mode's start and launches the ball itself.
+Sub TB_ConfigBallSaves()
+    'One early save from an outlane switch. The first condition is never true.
+    With CreateGlfMode("tb_bs_one", 680)
+        .StartEvents = Array("tb_start_bs_one")
+        .StopEvents = Array("tb_stop_bs_one")
+        With .BallSaves("one")
+            .AutoLaunch = True
+            .EnableEvents = Array("mode_tb_bs_one_started", "tb_bs_one_enable")
+            .EarlyBallSaveEvents = Array("s_tb_inlane_active{device.ball_saves.one.state == ""never""}", "s_tb_outlane_active{device.ball_saves.one.enabled == True}")
+        End With
+    End With
+    'Saves without limit
+    With CreateGlfMode("tb_bs_many", 681)
+        .StartEvents = Array("tb_start_bs_many")
+        .StopEvents = Array("tb_stop_bs_many")
+        With .BallSaves("many")
+            .AutoLaunch = True
+            .BallsToSave = -1
+            .EnableEvents = Array("mode_tb_bs_many_started")
+            .EarlyBallSaveEvents = Array("s_tb_outlane_active")
+        End With
+    End With
+    'Two saves
+    With CreateGlfMode("tb_bs_two", 682)
+        .StartEvents = Array("tb_start_bs_two")
+        .StopEvents = Array("tb_stop_bs_two")
+        With .BallSaves("two")
+            .AutoLaunch = True
+            .BallsToSave = 2
+            .EnableEvents = Array("mode_tb_bs_two_started")
+        End With
+    End With
+    'Only the last ball
+    With CreateGlfMode("tb_bs_last", 683)
+        .StartEvents = Array("tb_start_bs_last")
+        .StopEvents = Array("tb_stop_bs_last")
+        With .BallSaves("last")
+            .AutoLaunch = True
+            .OnlyLastBall = True
+            .EnableEvents = Array("mode_tb_bs_last_started")
+        End With
+    End With
+    'Holds a saved ball back until an event
+    With CreateGlfMode("tb_bs_wait", 684)
+        .StartEvents = Array("tb_start_bs_wait")
+        .StopEvents = Array("tb_stop_bs_wait")
+        With .BallSaves("wait")
+            .AutoLaunch = True
+            .BallsToSave = -1
+            .EnableEvents = Array("mode_tb_bs_wait_started")
+            .DelayedEjectEvents = Array("tb_bs_wait_eject")
+        End With
+    End With
+    'Holds a saved ball back for four seconds
+    With CreateGlfMode("tb_bs_delay", 685)
+        .StartEvents = Array("tb_start_bs_delay")
+        .StopEvents = Array("tb_stop_bs_delay")
+        With .BallSaves("delay")
+            .AutoLaunch = True
+            .EjectDelay = 4000
+            .EnableEvents = Array("mode_tb_bs_delay_started")
+        End With
+    End With
+    'Timer states. The timer start event has a condition.
+    With CreateGlfMode("tb_bs_timed", 686)
+        .StartEvents = Array("tb_start_bs_timed")
+        .StopEvents = Array("tb_stop_bs_timed")
+        With .BallSaves("timed")
+            .ActiveTime = 2000
+            .HurryUpTime = 1000
+            .GracePeriod = 1000
+            .EnableEvents = Array("mode_tb_bs_timed_started")
+            .TimerStartEvents = Array("tb_bs_timer{current_player.tb_bs_go == 1}")
+        End With
+    End With
+End Sub
+
+'A ball in play rolls over the outlane switch. Like a real switch, the event carries the ball.
+Sub TB_Outlane()
+    TB_SwitchActive "s_tb_outlane", TB_PenTake()
 End Sub

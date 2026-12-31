@@ -32,8 +32,8 @@ Clone it next to the `starshollow` folder so the build script there finds it.
 git checkout main
 git checkout -b fix/short-description      # or feat/... or local/...
 # edit files under scripts/src, never scripts/vpx-glf.vbs
-cd scripts && npx grunt concat && cd ..    # rebuilds scripts/vpx-glf.vbs
-git add scripts/src scripts/vpx-glf.vbs
+cd scripts && npx grunt build && cd ..     # rebuilds scripts/vpx-glf.vbs and vpx-glf-core.vbs
+git add scripts/src scripts/vpx-glf.vbs scripts/vpx-glf-core.vbs
 git commit -m "What changed and why"
 git push -u origin fix/short-description
 ```
@@ -45,12 +45,12 @@ git checkout starshollow
 git merge fix/short-description
 ```
 
-If git reports a conflict in `scripts/vpx-glf.vbs`, do not edit it by hand.
-Rebuild it and continue:
+If git reports a conflict in `scripts/vpx-glf.vbs` or `scripts/vpx-glf-core.vbs`,
+do not edit it by hand. Rebuild both and continue:
 
 ```
-cd scripts && npx grunt concat && cd ..
-git add scripts/vpx-glf.vbs
+cd scripts && npx grunt build && cd ..
+git add scripts/vpx-glf.vbs scripts/vpx-glf-core.vbs
 git commit
 ```
 
@@ -133,6 +133,8 @@ git cherry-pick <commit id>
 | `feat/match` | `EnableGlfMatch()`: the end-of-game match |
 | `fix/ball-number-at-turn-start` | The `ball` player variable goes up when the next turn starts, as in MPF, and the game ends when the last player finishes ball `balls_per_game` (builds on `feat/game-players`) |
 | `feat/sync-ms` | `SyncMs` on show players and shot profile states holds a show's start until the next multiple of `SyncMs` on the game clock, as MPF's `sync_ms` does, so shows sharing a value stay in step. Show steps are scheduled against their planned time, not when the last step ran, so shows no longer drift apart |
+| `fix/ball-save-cancel-stale-disable-timer` | A ball save that is used up early cancels its timer, so the timer no longer cuts the next one short |
+| `feat/ball-save-mpf-parity` | Early ball saves (`EarlyBallSaveEvents`), `DelayedEjectEvents`, `EjectDelay`, `OnlyLastBall`, the `_disabled` event, `device.ball_saves` values, and two balls that drain together are both given back (builds on `fix/ball-save-cancel-stale-disable-timer`) |
 
 ## Upstream's ball device rewrite (November 2026)
 
