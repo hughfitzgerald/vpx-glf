@@ -33,10 +33,15 @@ function instrument(source) {
   return source.split('CreateObject("vpx_bcp_controller.VpxBcpController")').join('BcpTestCreateTransport()')
     .split('MsgBox("Can not start VPX BCP Controller")').join('BcpTestReportError("Can not start VPX BCP Controller")');
 }
+// GLF now hands two more arguments to PlayWidget. The frozen implementation accepts
+// and ignores them, so that everything else can still be compared with it.
+const oldPlayWidget = 'Public Sub PlayWidget(widget, context, calling_context, priorty, expire)';
+check(baseline.split(oldPlayWidget).length === 2, 'Cannot locate PlayWidget in the frozen baseline');
+const comparableBaseline = baseline.replace(oldPlayWidget, oldPlayWidget.replace(')', ', action, kwargs)'));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'glf-bcp-parity-'));
 try {
   for (const [name, source] of Object.entries({
-    baseline: core.replace(adapter, baseline),
+    baseline: core.replace(adapter, comparableBaseline),
     bundled: bundle,
     'bcp-first': standalone + '\n' + core,
     'glf-first': core + '\n' + standalone,
@@ -58,6 +63,9 @@ try {
       comparisons++;
     }
   }
+  // What the frozen implementation could not do is checked without it.
+  for (const variant of ['bundled', 'bcp-first', 'glf-first'])
+    run(path.join(__dirname, 'bcp-integration-tests.vbs'), [path.join(temp, variant+'.vbs'), 'widgets']);
   // An independent checkout is optional; normal CI is self-contained.
   if (process.argv[2]) {
     const dependency = path.resolve(process.argv[2]);
