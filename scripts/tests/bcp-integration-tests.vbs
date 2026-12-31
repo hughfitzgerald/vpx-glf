@@ -88,6 +88,8 @@ Sub GameScenario()
     Check glf_pinEvents("player_added").Exists("bcp_player_added"), "original player listener retained"
     Dim machine: Set machine = New MachineValue: machine.Value = 0
     glf_machine_vars.Add "last_game_players", machine
+    ' Glf_Init sets this up on a real table. This fork's Glf_AddPlayer reads MaxPlayers from it.
+    Set glf_game = New TestGame
     Glf_AddPlayer: FlushEvents
     Glf_AddPlayer: FlushEvents
     Glf_AddPlayer: FlushEvents
@@ -284,6 +286,7 @@ Class TestTable
 End Class
 Class TestGame
     Public BallsPerGame
+    Public Property Get MaxPlayers(): MaxPlayers = 4: End Property
 End Class
 Class TestSound
     Public NameRaw, File, EventsWhenStopped
