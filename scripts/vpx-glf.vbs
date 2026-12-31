@@ -12770,6 +12770,7 @@ Class GlfTimer
             RemovePinEventListener m_control_events(evt).EventName.EventName, m_name & "_action"
         Next
         RemoveDelay m_name & "_tick"
+        RemoveDelay m_name & "_unpause"
         m_running = False
     End Sub
 
@@ -12837,6 +12838,7 @@ Class GlfTimer
         End With
         DispatchPinEvent m_name & "_stopped", kwargs
         RemoveDelay m_name & "_tick"
+        RemoveDelay m_name & "_unpause"
     End Sub
 
     Public Sub Pause(pause_ms)
@@ -12981,6 +12983,7 @@ Class GlfTimer
         m_ticks = new_value
         timer_value = new_value - timer_value
 
+        Dim kwargs : Set kwargs = GlfKwargs()
         With kwargs
             .Add "ticks", m_ticks
             .Add "ticks_added", timer_value
@@ -13059,7 +13062,14 @@ End Function
 Class GlfTimerControlEvent
 	Private m_event, m_action, m_value
   
-	Public Property Get EventName(): Set EventName = m_event: End Property
+	Public Property Get EventName()
+        ' Null for the start that ends a timed pause: no event triggers it
+        If IsNull(m_event) Then
+            EventName = Null
+        Else
+            Set EventName = m_event
+        End If
+    End Property
     Public Property Let EventName(input)
         Dim newEvent : Set newEvent = (new GlfEvent)(input)
         Set m_event = newEvent
