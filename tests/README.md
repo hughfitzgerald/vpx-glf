@@ -181,6 +181,10 @@ Ball search is enabled but never starts on its own. A scenario starts one with
 | `carousel` | Modes `tb_carousel` and `tb_carousel_empty` |
 | `attract` | The attract mode |
 | `early_ball_save` | Modes `tb_bs_one`, `tb_bs_many`, `tb_bs_two`, `tb_bs_last`, `tb_bs_wait`, `tb_bs_delay` and `tb_bs_timed` (start with `tb_start_bs_one` and so on), each with one ball save. `TB_Outlane` rolls a ball in play over the outlane switch that makes an early save |
+| `lights` | Script lamps `tb_lamp_a`, `tb_lamp_b` (tag `tb_lamp_bank`) and `tb_lamp_c`, and modes `tb_lamps` and `tb_lamps_low` with a light player each. `TB_LampColor(name)` is the color a lamp shows |
+| `timers` | Mode `tb_timers`: timer `tb_clock`, driven by `tb_clock_start`, `_stop`, `_add`, `_add_many` and `_pause` |
+| `optional_shows` | Mode `tb_opt`: shots without a show or a light, the shot profile `default` and the show `on` |
+| `widgets` | Mode `tb_widgets`: a widget shown by `tb_widget_show` and removed by `tb_widget_hide`. `TbMedia` stands in for the media controller |
 | `match` | The match mode, with a short display time. `glf_match.ForceRoll` fixes the draw |
 
 `TB_Kwarg(event, key)` returns one argument of the last watched event of that name.

@@ -18,6 +18,10 @@ Sub TB_ConfigureFeatures()
     TB_Feature "match", "TB_ConfigMatch"
     TB_Feature "sounds", "TB_ConfigSounds"
     TB_Feature "early_ball_save", "TB_ConfigBallSaves"
+    TB_Feature "lights", "TB_ConfigLights"
+    TB_Feature "timers", "TB_ConfigTimers"
+    TB_Feature "optional_shows", "TB_ConfigOptionalShows"
+    TB_Feature "widgets", "TB_ConfigWidgets"
 End Sub
 
 Sub TB_Feature(feature, config_sub)
@@ -303,3 +307,194 @@ End Sub
 Sub TB_Outlane()
     TB_SwitchActive "s_tb_outlane", TB_PenTake()
 End Sub
+
+'The table has no lights, so these are given to GLF directly
+Class TbLamp
+    Public Name, Color, State, BlinkPattern
+End Class
+
+Sub TB_AddLamp(lamp_name, tag)
+    Dim lamp : Set lamp = New TbLamp
+    lamp.Name = lamp_name
+    lamp.Color = 0
+    glf_lightNames.Add lamp_name, lamp
+    glf_lightStacks.Add lamp_name, (New GlfLightStack)()
+    glf_lightMaps.Add lamp_name, Array()
+    If Not glf_lightTags.Exists("T_" & tag) Then
+        glf_lightTags.Add "T_" & tag, CreateObject("Scripting.Dictionary")
+    End If
+    glf_lightTags("T_" & tag).Add lamp_name, True
+End Sub
+
+'The color a lamp shows, as GLF writes colors
+Function TB_LampColor(lamp_name)
+    Dim c : c = CLng(glf_lightNames(lamp_name).Color)
+    TB_LampColor = Glf_RGBToHex(c And 255, (c \ 256) And 255, (c \ 65536) And 255)
+End Function
+
+'Light players. tb_lamps_low lights a lamp below tb_lamps.
+Sub TB_ConfigLights()
+    TB_AddLamp "tb_lamp_a", "tb_lamp_bank"
+    TB_AddLamp "tb_lamp_b", "tb_lamp_bank"
+    TB_AddLamp "tb_lamp_c", "tb_lamp_other"
+    With CreateGlfMode("tb_lamps_low", 690)
+        .StartEvents = Array("tb_start_lamps_low")
+        .StopEvents = Array("tb_stop_lamps_low")
+        With .LightPlayer()
+            With .EventName("mode_tb_lamps_low_started")
+                .Lights("tb_lamp_a").Color = "0000FF"
+            End With
+        End With
+    End With
+    With CreateGlfMode("tb_lamps", 691)
+        .StartEvents = Array("tb_start_lamps")
+        .StopEvents = Array("tb_stop_lamps")
+        With .LightPlayer()
+            With .EventName("tb_lamp_red")
+                .Lights("tb_lamp_a").Color = "FF0000"
+            End With
+            With .EventName("tb_lamp_blue")
+                .Lights("tb_lamp_a").Color = "0000FF"
+            End With
+            With .EventName("tb_lamp_bank_green")
+                .Lights("tb_lamp_bank").Color = "00FF00"
+            End With
+            With .EventName("tb_lamp_stop")
+                .Lights("tb_lamp_a").Color = "stop"
+            End With
+            With .EventName("tb_lamp_cond{current_player.tb_lamp_go == 1}")
+                .Lights("tb_lamp_c").Color = "FF0000"
+            End With
+            With .EventName("tb_lamp_cond{current_player.tb_lamp_go == 2}")
+                .Lights("tb_lamp_c").Color = "00FF00"
+            End With
+            With .EventName("tb_lamp_queue")
+                .Lights("tb_lamp_b").Color = "FF0000"
+            End With
+        End With
+    End With
+End Sub
+
+'A timer that counts up ten times a second
+Sub TB_ConfigTimers()
+    With CreateGlfMode("tb_timers", 692)
+        .StartEvents = Array("tb_start_timers")
+        .StopEvents = Array("tb_stop_timers")
+        With .Timers("tb_clock")
+            .TickInterval = 100
+            .StartValue = 1
+            .EndValue = 100
+            .MaxValue = 50
+            With .ControlEvents()
+                .EventName = "tb_clock_start"
+                .Action = "start"
+            End With
+            With .ControlEvents()
+                .EventName = "tb_clock_stop"
+                .Action = "stop"
+            End With
+            With .ControlEvents()
+                .EventName = "tb_clock_add"
+                .Action = "add"
+                .Value = 5
+            End With
+            With .ControlEvents()
+                .EventName = "tb_clock_add_many"
+                .Action = "add"
+                .Value = 500
+            End With
+            With .ControlEvents()
+                .EventName = "tb_clock_pause"
+                .Action = "pause"
+                .Value = 500
+            End With
+        End With
+    End With
+End Sub
+
+'Shots whose profile has a state without a show, or that name no light, and the
+'built-in shows that used to name no color. These stop Glf_Init in a build without
+'the fixes, so the first line leaves them out there.
+Sub TB_ConfigOptionalShows()
+    Dim probe : Set probe = GetRef("Glf_LightsWithTokens")
+    TB_AddLamp "tb_lamp_shot", "tb_lamp_shots"
+    TB_AddLamp "tb_lamp_flash", "tb_lamp_shots"
+    TB_AddLamp "tb_lamp_on", "tb_lamp_shots"
+    With CreateGlfMode("tb_opt", 693)
+        .StartEvents = Array("tb_start_opt")
+        .StopEvents = Array("tb_stop_opt")
+        With .ShotProfiles("tb_optional")
+            .States("dark").Key = "tb_dark"
+            With .States("lit")
+                .Show = "led_color"
+                .Key = "tb_lit"
+                .Tokens().Add "color", "FF0000"
+            End With
+        End With
+        With .Shots("tb_shot_lamp")
+            .Profile = "tb_optional"
+            .HitEvents = Array("tb_hit_lamp")
+            .ResetEvents = Array("tb_reset_lamp")
+            .Tokens().Add "lights", "tb_lamp_shot"
+        End With
+        With .Shots("tb_shot_no_lamp")
+            .Profile = "tb_optional"
+            .HitEvents = Array("tb_hit_no_lamp")
+        End With
+        With .Shots("tb_shot_default")
+            .Profile = "default"
+            .HitEvents = Array("tb_hit_default")
+            .Tokens().Add "lights", "tb_lamp_flash"
+        End With
+        With .ShowPlayer()
+            With .EventName("tb_show_on")
+                .Key = "tb_on"
+                .Show = "on"
+                .Tokens().Add "lights", "tb_lamp_on"
+            End With
+        End With
+    End With
+End Sub
+
+Sub TB_ConfigWidgets()
+    With CreateGlfMode("tb_widgets", 694)
+        .StartEvents = Array("tb_start_widgets")
+        .StopEvents = Array("tb_stop_widgets")
+        With .WidgetPlayer()
+            With .EventName("tb_widget_show")
+                .Widget = "tb_widget"
+                .Expire = 2
+            End With
+            With .EventName("tb_widget_hide")
+                .Widget = "tb_widget"
+                .Action = "remove"
+            End With
+        End With
+    End With
+End Sub
+
+'Stands in for the media controller and keeps the last widget it was given
+Class TbMedia
+    Public Calls, Widget, Action, HasValues, Value
+    Public Sub PlayWidget(widget_name, context, calling_context, priority, expire, widget_action, kwargs)
+        Calls = Calls + 1
+        Widget = widget_name
+        Action = widget_action
+        HasValues = IsObject(kwargs)
+        Value = Empty
+        If HasValues Then
+            If kwargs.Exists("value") Then Value = kwargs("value")
+        End If
+    End Sub
+    Public Sub PlaySlide(a, b, c, d, e, f, g) : End Sub
+    Public Sub PlaySound(a, b, c, d) : End Sub
+    Public Sub StopSound(a) : End Sub
+    Public Sub ModeStart(a, b) : End Sub
+    Public Sub ModeStop(a) : End Sub
+    Public Sub ModeList() : End Sub
+    Public Sub Send(a) : End Sub
+    Public Sub SendPlayerVariable(a, b, c) : End Sub
+    Public Sub SendMachineVariable(a, b, c) : End Sub
+    Public Function GetMessages() : GetMessages = Empty : End Function
+    Public Sub Disconnect() : End Sub
+End Class

@@ -135,6 +135,11 @@ git cherry-pick <commit id>
 | `feat/sync-ms` | `SyncMs` on show players and shot profile states holds a show's start until the next multiple of `SyncMs` on the game clock, as MPF's `sync_ms` does, so shows sharing a value stay in step. Show steps are scheduled against their planned time, not when the last step ran, so shows no longer drift apart |
 | `fix/ball-save-cancel-stale-disable-timer` | A ball save that is used up early cancels its timer, so the timer no longer cuts the next one short |
 | `feat/ball-save-mpf-parity` | Early ball saves (`EarlyBallSaveEvents`), `DelayedEjectEvents`, `EjectDelay`, `OnlyLastBall`, the `_disabled` event, `device.ball_saves` values, and two balls that drain together are both given back (builds on `fix/ball-save-cancel-stale-disable-timer`) |
+| `fix/show-default-color` | The built-in shows `on` and `flash`, and with them the shot profile `default`, name a color, so they no longer stop the table at startup |
+| `fix/shot-without-show-or-lights` | A shot profile state without a show, and a shot that gives its show no light, show nothing instead of stopping the table at startup |
+| `fix/timer-add-and-pause` | The timer action `add` works, a pause for a set time ends by itself, and stopping the timer or its mode cancels that pause |
+| `fix/light-player-conditions-and-overlap` | Light player events can carry a condition, and a light holds one color per light player: a later event replaces it, `stop` removes it |
+| `feat/widget-action-and-kwargs` | `PlayWidget` gets `action` and `kwargs` as sixth and seventh argument. A table's own `bcpController` has to accept them |
 
 ## Upstream's ball device rewrite (November 2026)
 
