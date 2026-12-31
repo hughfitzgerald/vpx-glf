@@ -4,10 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "grunt build",
     "test": "node ../tests/run-tests.js",
     "test:headless": "node ../tests/run-tests.js --headless",
     "test:unit": "node ../tests/run-tests.js --unit",
     "script-watcher": "grunt watch:vpx",
+    "test:bcp": "grunt build && node tests/run-bcp-tests.js",
     "test:ball-device": "cscript //nologo tests\\ball-device-tests.vbs"
   },
   "author": "",
