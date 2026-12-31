@@ -890,8 +890,13 @@ Public Sub Glf_Init(ByRef table)
 							End If
 						Next
 					End If
-					cached_show = Glf_ConvertShow(state.Show, mergedTokens)
-					glf_cached_shows.Add mode.name & "_" & x & "_" & mode_shot.Name & "_" & state.Key & "_" & mode_shot.InternalCacheId & "_" & state.InternalCacheId, cached_show
+					If IsNull(state.Show) Then
+						' As in MPF, a state does not need a show
+						glf_debugLog.WriteToLog "Init", mode_shot.Name & ": profile " & mode_shot.Profile & " state " & shot_profile.StateName(x) & " has no show"
+					Else
+						cached_show = Glf_ConvertShow(state.Show, mergedTokens)
+						glf_cached_shows.Add mode.name & "_" & x & "_" & mode_shot.Name & "_" & state.Key & "_" & mode_shot.InternalCacheId & "_" & state.InternalCacheId, cached_show
+					End If
 				Next
 			Next
 		End If
@@ -2706,7 +2711,7 @@ End Function
 Function Glf_ConvertShow(show, tokens)
 
 	Dim showStep, light, lightsCount, x,tagLight, tagLights, lightParts, token, stepIdx
-	Dim newShow, lightsInShow
+	Dim newShow, lightsInShow, stepLights
 	Set lightsInShow = CreateObject("Scripting.Dictionary")
 
 	ReDim newShow(UBound(show.Steps().Keys()))
@@ -2726,8 +2731,9 @@ Function Glf_ConvertShow(show, tokens)
 			Next 
 		End If
 
+		stepLights = Glf_LightsWithTokens(show.Name, showStep.Lights, tokens)
 		lightsCount = 0 
-		For Each light in showStep.Lights
+		For Each light in stepLights
 			lightParts = Split(light, "|")
 			If IsArray(lightParts) Then
 				token = Glf_IsToken(lightParts(0))
@@ -2754,7 +2760,7 @@ Function Glf_ConvertShow(show, tokens)
 		Dim seqArray
 		ReDim seqArray(lightsCount-1)
 		x=0
-		For Each light in showStep.Lights
+		For Each light in stepLights
 			lightParts = Split(light, "|")
 			Dim lightColor : lightColor = ""
 			Dim fadeMs : fadeMs = ""
@@ -2909,6 +2915,38 @@ Function Glf_ConvertShow(show, tokens)
 		stepIdx = stepIdx + 1
 	Next
 	Glf_ConvertShow = Array(newShow, lightsInShow)
+End Function
+
+' The lights of a show step, without those whose light or color is a token that
+' was not supplied. As in MPF, they show nothing.
+Private Function Glf_LightsWithTokens(show_name, lights, tokens)
+	Dim light, lightParts, token, i, found, supplied, count
+	Dim result : result = Array()
+	count = 0
+	For Each light in lights
+		lightParts = Split(light, "|")
+		found = True
+		For i = 0 To UBound(lightParts)
+			' Part 0 is the light and part 2 the color. The others may be left out.
+			If i = 0 Or i = 2 Then
+				token = Glf_IsToken(lightParts(i))
+				If Not IsNull(token) Then
+					supplied = False
+					If IsObject(tokens) Then supplied = tokens.Exists(token)
+					If Not supplied Then
+						found = False
+						glf_debugLog.WriteToLog "Convert Show", show_name & ": token (" & token & ") not supplied, skipping " & light
+					End If
+				End If
+			End If
+		Next
+		If found Then
+			ReDim Preserve result(count)
+			result(count) = light
+			count = count + 1
+		End If
+	Next
+	Glf_LightsWithTokens = result
 End Function
 
 Private Function Glf_IsToken(mainString)
@@ -10089,7 +10127,9 @@ Class GlfShotProfile
         For Each evt in m_states.Keys
             Set state = StateForIndex(x)
             yaml = yaml & "     - name: " & StateName(x) & vbCrLf
-            yaml = yaml & "       show: " & state.Show.Name & vbCrLf
+            If Not IsNull(state.Show) Then
+                yaml = yaml & "       show: " & state.Show.Name & vbCrLf
+            End If
             yaml = yaml & "       loops: " & m_states(evt).Loops & vbCrLf
             yaml = yaml & "       speed: " & m_states(evt).Speed & vbCrLf
             yaml = yaml & "       sync_ms: " & m_states(evt).SyncMs & vbCrLf

@@ -83,7 +83,7 @@ End With
 
 ### State Settings
 - `States`: Dictionary of states for the shot profile
-  - `Show`: Name of the show to play for this state
+  - `Show`: Name of the show to play for this state. A state without a show plays nothing
   - `Loops`: Number of times to loop the show (Default: 1)
   - `Speed`: Speed multiplier for the show (Default: 1)
   - `SyncMs`: Synchronization time in milliseconds (Default: 0)
