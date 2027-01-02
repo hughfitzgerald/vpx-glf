@@ -19,6 +19,9 @@ Class GlfMultiballs
     Private m_hurry_up
     Private m_hurry_up_enabled
     Private m_replace_balls_in_play
+    Private m_restart_grace_period
+    Private m_restart_grace_period_running
+    Private m_start_or_add_a_ball_events
     Private m_reset_events
     Private m_shoot_again
     Private m_source_playfield
@@ -33,9 +36,19 @@ Class GlfMultiballs
 
     Public Property Get Name(): Name = m_name: End Property
     Public Property Get GetValue(value)
-        Select Case value
+        Select Case LCase(value)
             Case "enabled":
                 GetValue = m_enabled
+            Case "shoot_again":
+                GetValue = m_shoot_again_enabled
+            Case "grace_period":
+                GetValue = m_grace_period_enabled
+            Case "hurry_up":
+                GetValue = m_hurry_up_enabled
+            Case "balls_added_live":
+                GetValue = m_balls_added_live
+            Case "balls_live_target":
+                GetValue = m_balls_live_target
         End Select
     End Property
 
@@ -56,6 +69,8 @@ Class GlfMultiballs
     Public Property Let DisableEvents(value) : m_base_device.DisableEvents = value : End Property
     Public Property Let GracePeriod(value): Set m_grace_period = CreateGlfInput(value): End Property
     Public Property Let HurryUp(value): Set m_hurry_up = CreateGlfInput(value): End Property
+    Public Property Let HurryUpTime(value): Set m_hurry_up = CreateGlfInput(value): End Property 'MPF's name for HurryUp
+    Public Property Let RestartGracePeriod(value): Set m_restart_grace_period = CreateGlfInput(value): End Property
     Public Property Let ReplaceBallsInPlay(value): m_replace_balls_in_play = value: End Property
     Public Property Let ResetEvents(value)
         Dim x
@@ -70,6 +85,13 @@ Class GlfMultiballs
         For x=0 to UBound(value)
             Dim newEvent : Set newEvent = (new GlfEvent)(value(x))
             m_start_events.Add newEvent.Raw, newEvent
+        Next
+    End Property
+    Public Property Let StartOrAddABallEvents(value)
+        Dim x
+        For x=0 to UBound(value)
+            Dim newEvent : Set newEvent = (new GlfEvent)(value(x))
+            m_start_or_add_a_ball_events.Add newEvent.Raw, newEvent
         Next
     End Property
     Public Property Let StopEvents(value)
@@ -105,6 +127,9 @@ Class GlfMultiballs
         m_replace_balls_in_play = False
         Set m_shoot_again = CreateGlfInput(10000)
         Set m_reset_events = CreateObject("Scripting.Dictionary")
+        Set m_restart_grace_period = CreateGlfInput(0)
+        m_restart_grace_period_running = False
+        Set m_start_or_add_a_ball_events = CreateObject("Scripting.Dictionary")
         Set m_start_events = CreateObject("Scripting.Dictionary")
         Set m_stop_events = CreateObject("Scripting.Dictionary")
         m_replace_balls_in_play = False
@@ -121,6 +146,13 @@ Class GlfMultiballs
     End Function
 
     Public Sub Activate()
+        'These listen for as long as the mode runs. Disabling a multiball only keeps it from
+        'starting; one that is already running carries on, as in MPF.
+        AddEventListeners m_start_events, "start"
+        AddEventListeners m_start_or_add_a_ball_events, "start_or_add_a_ball"
+        AddEventListeners m_add_a_ball_events, "add_a_ball"
+        AddEventListeners m_stop_events, "stop"
+        AddEventListeners m_reset_events, "reset"
         If UBound(m_base_device.EnableEvents.Keys()) = -1 Then
             Enable()
         End If
@@ -128,58 +160,56 @@ Class GlfMultiballs
 
     Public Sub Deactivate()
         Disable()
+        StopMultiball()
+        ForgetMultiball()
+        RemoveEventListeners m_start_events, "start"
+        RemoveEventListeners m_start_or_add_a_ball_events, "start_or_add_a_ball"
+        RemoveEventListeners m_add_a_ball_events, "add_a_ball"
+        RemoveEventListeners m_stop_events, "stop"
+        RemoveEventListeners m_reset_events, "reset"
+    End Sub
+
+    Private Sub AddEventListeners(events, action)
+        Dim evt
+        For Each evt in events.Keys
+            AddPinEventListener events(evt).EventName, m_name & "_" & evt & "_" & action, "MultiballsHandler", m_priority+events(evt).Priority, Array(action, Me, events(evt))
+        Next
+    End Sub
+
+    Private Sub RemoveEventListeners(events, action)
+        Dim evt
+        For Each evt in events.Keys
+            RemovePinEventListener events(evt).EventName, m_name & "_" & evt & "_" & action
+        Next
     End Sub
 
     Public Sub Enable()
         Log "Enabling " & m_name
         m_enabled = True
-        Dim evt
-        For Each evt in m_start_events.Keys
-            AddPinEventListener m_start_events(evt).EventName, m_name & "_" & evt & "_start", "MultiballsHandler", m_priority+m_start_events(evt).Priority, Array("start", Me, m_start_events(evt))
-        Next
-        For Each evt in m_reset_events.Keys
-            AddPinEventListener m_reset_events(evt).EventName, m_name & "_" & evt & "_reset", "MultiballsHandler", m_priority, Array("reset", Me, m_reset_events(evt))
-        Next
-        For Each evt in m_add_a_ball_events.Keys
-            AddPinEventListener m_add_a_ball_events(evt).EventName, m_name & "_" & evt & "_add_a_ball", "MultiballsHandler", m_priority, Array("add_a_ball", Me, m_add_a_ball_events(evt))
-        Next
-        For Each evt in m_stop_events.Keys
-            AddPinEventListener m_stop_events(evt).EventName, m_name & "_" & evt & "_stop", "MultiballsHandler", m_priority+m_stop_events(evt).Priority, Array("stop", Me, m_stop_events(evt))
-        Next
     End Sub
-    
+
     Public Sub Disable()
         Log "Disabling " & m_name
         m_enabled = False
+    End Sub
+
+    'Stop following the balls of a multiball, without saying that it ended
+    Private Sub ForgetMultiball()
         m_balls_added_live = 0
         m_balls_live_target = 0
-        m_shoot_again_enabled = False
-        StopMultiball()
-        Dim evt
-        For Each evt in m_start_events.Keys
-            RemovePinEventListener m_start_events(evt).EventName, m_name & "_" & evt & "_start"
-        Next
-        For Each evt in m_reset_events.Keys
-            RemovePinEventListener m_reset_events(evt).EventName, m_name & "_" & evt & "_reset"
-        Next
-        For Each evt in m_add_a_ball_events.Keys
-            RemovePinEventListener m_add_a_ball_events(evt).EventName, m_name & "_" & evt & "_add_a_ball"
-        Next
-        For Each evt in m_stop_events.Keys
-            RemovePinEventListener m_stop_events(evt).EventName, m_name & "_" & evt & "_stop"
-        Next
-        RemovePinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain"
-        'RemoveDelay m_name & "_queued_release"
+        m_restart_grace_period_running = False
+        RemoveDelay m_name & "_restart_grace_period"
+        RemovePinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain_shoot_again"
+        RemovePinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain_count"
     End Sub
-    
+
     Private Sub HandleBallsInPlayAndBallsLive()
-        'Dim balls_to_replace
-        'If m_replace_balls_in_play = True Then
-        '    balls_to_replace = glf_BIP
-        'Else
-        '    balls_to_replace = 0
-        'End If
-        'Log("Going to add an additional " & balls_to_replace & " balls for replace_balls_in_play")
+        'Balls in play that are held somewhere can be replaced, so that BallCount balls are loose
+        Dim balls_to_replace : balls_to_replace = 0
+        If m_replace_balls_in_play = True Then
+            balls_to_replace = glf_BIP
+        End If
+        Log "Going to add an additional " & balls_to_replace & " balls for replace_balls_in_play"
         m_balls_added_live = 0 
         Dim ball_count_value : ball_count_value = m_ball_count.Value
         If m_ball_count_type = "total" Then
@@ -194,17 +224,9 @@ Class GlfMultiballs
             'glf_BIP = glf_BIP + m_balls_added_live
             m_balls_live_target = glf_BIP + m_balls_added_live
         End If
+        m_balls_added_live = m_balls_added_live + balls_to_replace
 
     End Sub
-
-    Public Function BallsDrained(balls)
-        If m_shoot_again_enabled Then
-            balls = BallDrainShootAgain(balls)
-        Else
-            BallDrainCountBalls(balls)
-        End If
-        BallsDrained = balls
-    End Function
 
     Public Sub Start()
         ' Start multiball.
@@ -235,7 +257,9 @@ Class GlfMultiballs
             balls_added = balls_added + released_balls
         Next
         Log "Balls added: " & balls_added
-        glf_BIP = m_balls_live_target
+        If m_balls_live_target > glf_BIP Then
+            glf_BIP = m_balls_live_target
+        End If
 
         'request remaining balls
         m_queued_balls = (m_balls_added_live - balls_added)
@@ -255,7 +279,10 @@ Class GlfMultiballs
             'Enable shoot again
             TimerStart()
         End If
-        AddPinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain", "MultiballsHandler", m_priority, Array("drain", Me)
+        'Saving comes at the same priority as a ball save. Counting comes after every ball save and
+        'shoot again, so that only balls that are really lost count, and before the game (20).
+        AddPinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain_shoot_again", "MultiballsHandler", 1000, Array("drain_shoot_again", Me)
+        AddPinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain_count", "MultiballsHandler", 900, Array("drain_count", Me)
 
         Dim kwargs : Set kwargs = GlfKwargs()
         With kwargs
@@ -301,7 +328,7 @@ Class GlfMultiballs
     Public Function BallDrainShootAgain(balls):
         Dim balls_to_save, kwargs
 
-        If balls = 0 Then
+        If m_shoot_again_enabled = False Or balls <= 0 Then
             BallDrainShootAgain = balls
             Exit Function
         End If
@@ -333,36 +360,72 @@ Class GlfMultiballs
         BallDrainShootAgain = balls - balls_to_save
     End Function
 
-    Function BallDrainCountBalls(balls):
-        DispatchPinEvent m_name & "_ball_lost", Null
-        If not glf_gameStarted or (glf_BIP - balls) = 1 Then
-            m_balls_added_live = 0
-            m_balls_live_target = 0
-            DispatchPinEvent m_name & "_ended", Null
-            RemovePinEventListener GLF_BALL_DRAIN, m_name & "_ball_drain"
-            Log("Ball drained. MB ended.")
+    Public Sub BallDrainCountBalls(balls)
+        If m_shoot_again_enabled = True Then
+            Exit Sub
         End If
-        BallDrainCountBalls = balls
-    End Function
+        If glf_gameStarted = True And balls <= 0 Then
+            'Another ball save took the ball
+            Exit Sub
+        End If
+        DispatchPinEvent m_name & "_ball_lost", Null
+
+        Dim balls_left : balls_left = glf_BIP - balls
+        If glf_gameStarted = True And balls_left > 1 Then
+            Exit Sub
+        End If
+
+        Dim restart_grace_period_ms : restart_grace_period_ms = m_restart_grace_period.Value
+        If glf_gameStarted = True And balls_left = 1 And restart_grace_period_ms > 0 Then
+            'One ball left. Adding a ball in time keeps the multiball going.
+            m_restart_grace_period_running = True
+            SetDelay m_name & "_restart_grace_period", "MultiballsHandler", Array(Array("end", Me),Null), restart_grace_period_ms
+            Dim kwargs : Set kwargs = GlfKwargs()
+            kwargs.Add "grace_period", restart_grace_period_ms
+            DispatchPinEvent m_name & "_restart_grace_period_started", kwargs
+            Exit Sub
+        End If
+        EndMultiball()
+    End Sub
+
+    Public Sub EndMultiball()
+        ForgetMultiball()
+        DispatchPinEvent m_name & "_ended", Null
+        Log("Ball drained. MB ended.")
+    End Sub
 
     Public Sub Reset()
         Log "Resetting multiball: " & m_name
         DispatchPinEvent m_name & "_reset_event", Null
 
         Disable()
-        m_shoot_again_enabled = False
-        m_balls_added_live = 0
-        m_balls_live_target = 0
+        StopMultiball()
+        ForgetMultiball()
+    End Sub
+
+    'Start the multiball, or add a ball to it if it is already running
+    Public Sub StartOrAddABall()
+        If m_balls_live_target > 0 Then
+            AddABall()
+        Else
+            Start()
+        End If
     End Sub
 
     Public Sub AddABall()
         If m_balls_live_target > 0 Then
             Log "Adding a ball to multiball: " & m_name
+            If m_restart_grace_period_running = True Then
+                m_restart_grace_period_running = False
+                RemoveDelay m_name & "_restart_grace_period"
+                DispatchPinEvent m_name & "_restarted", Null
+            End If
             m_balls_live_target = m_balls_live_target + 1
             m_balls_added_live = m_balls_added_live + 1
             m_queued_balls = m_queued_balls + 1
             glf_BIP = glf_BIP + 1
             SetDelay m_name&"_queued_release", "MultiballsHandler" , Array(Array("queue_release", Me, m_queued_balls),Null), 1000
+            AddAballTimerStart()
         End If
     End Sub
 
@@ -426,29 +489,46 @@ Class GlfMultiballs
         Dim yaml, x, key
         yaml = "  " & Replace(m_name, "multiball_", "") & ":" & vbCrLf
     
-        Dim start_events_keys : start_events_keys = m_start_events.Keys
-        If UBound(start_events_keys) > -1 Then
-            yaml = yaml & "    start_events: "
-            x=0
-            For Each key in start_events_keys
-                yaml = yaml & m_start_events(key).Raw
-                If x <> UBound(start_events_keys) Then
-                    yaml = yaml & ", "
-                End If
-                x = x + 1
-            Next
-            yaml = yaml & vbCrLf
-        End If
-        
+        yaml = yaml & EventListYaml("enable_events", m_base_device.EnableEvents)
+        yaml = yaml & EventListYaml("disable_events", m_base_device.DisableEvents)
+        yaml = yaml & EventListYaml("start_events", m_start_events)
+        yaml = yaml & EventListYaml("start_or_add_a_ball_events", m_start_or_add_a_ball_events)
+        yaml = yaml & EventListYaml("add_a_ball_events", m_add_a_ball_events)
+        yaml = yaml & EventListYaml("stop_events", m_stop_events)
+        yaml = yaml & EventListYaml("reset_events", m_reset_events)
+
         yaml = yaml & "    ball_count: " & m_ball_count.Raw & vbCrLf
         yaml = yaml & "    ball_count_type: " & m_ball_count_type & vbCrLf
+        If m_replace_balls_in_play = True Then
+            yaml = yaml & "    replace_balls_in_play: true" & vbCrLf
+        End If
         yaml = yaml & "    shoot_again: " & m_shoot_again.Raw & vbCrLf
         yaml = yaml & "    hurry_up_time: " & m_hurry_up.Raw & vbCrLf
         yaml = yaml & "    grace_period: " & m_grace_period.Raw & vbCrLf
-        yaml = yaml & "    ball_locks: " & Join(m_ball_locks, ", ") & vbCrLf
-        
+        yaml = yaml & "    restart_grace_period: " & m_restart_grace_period.Raw & vbCrLf
+        yaml = yaml & "    add_a_ball_shoot_again: " & m_add_a_ball_shoot_again.Raw & vbCrLf
+        yaml = yaml & "    add_a_ball_hurry_up_time: " & m_add_a_ball_hurry_up_time.Raw & vbCrLf
+        yaml = yaml & "    add_a_ball_grace_period: " & m_add_a_ball_grace_period.Raw & vbCrLf
+        If UBound(m_ball_locks) > -1 Then
+            yaml = yaml & "    ball_locks: " & Join(m_ball_locks, ", ") & vbCrLf
+        End If
 
         ToYaml = yaml
+    End Function
+
+    Private Function EventListYaml(setting, events)
+        EventListYaml = ""
+        If events.Count = 0 Then
+            Exit Function
+        End If
+        Dim key, list : list = ""
+        For Each key in events.Keys
+            If list <> "" Then
+                list = list & ", "
+            End If
+            list = list & events(key).Raw
+        Next
+        EventListYaml = "    " & setting & ": " & list & vbCrLf
     End Function
 
     Private Sub Log(message)
@@ -488,14 +568,20 @@ Function MultiballsHandler(args)
             multiball.Reset
         Case "add_a_ball"
             multiball.AddABall
+        Case "start_or_add_a_ball"
+            multiball.StartOrAddABall
+        Case "end"
+            multiball.EndMultiball
         Case "stop"
             multiball.StopMultiball
         Case "grace_period"
             multiball.RunGracePeriod
         Case "hurry_up"
             multiball.RunHurryUp
-        Case "drain"
-            kwargs = multiball.BallsDrained(kwargs)
+        Case "drain_shoot_again"
+            kwargs = multiball.BallDrainShootAgain(kwargs)
+        Case "drain_count"
+            multiball.BallDrainCountBalls kwargs
         Case "queue_release"
             If multiball.QueuedBalls() > 0 Then
                 If glf_plunger.IsReadyToReceive = True And ballInReleasePostion = True Then
