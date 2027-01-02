@@ -18,6 +18,7 @@ Sub TB_ConfigureFeatures()
     TB_Feature "match", "TB_ConfigMatch"
     TB_Feature "sounds", "TB_ConfigSounds"
     TB_Feature "early_ball_save", "TB_ConfigBallSaves"
+    TB_Feature "multiball_add", "TB_ConfigMultiballs"
     TB_Feature "lights", "TB_ConfigLights"
     TB_Feature "timers", "TB_ConfigTimers"
     TB_Feature "optional_shows", "TB_ConfigOptionalShows"
@@ -371,6 +372,63 @@ Sub TB_ConfigLights()
             With .EventName("tb_lamp_queue")
                 .Lights("tb_lamp_b").Color = "FF0000"
             End With
+        End With
+    End With
+End Sub
+
+'Multiballs that grow one ball at a time. The modes are above a ball save's priority of 1000,
+'so a multiball that looks at drains before the ball saves do would be found out.
+Sub TB_ConfigMultiballs()
+    'As a wizard mode would: every hit adds a ball and the last ball is always saved
+    With CreateGlfMode("tb_mb_soa", 1500)
+        .StartEvents = Array("tb_enable_mb_soa")
+        .StopEvents = Array("tb_disable_mb_soa")
+        With .BallSaves("soa_last")
+            .AutoLaunch = True
+            .BallsToSave = -1
+            .OnlyLastBall = True
+            .EnableEvents = Array("mode_tb_mb_soa_started")
+        End With
+        With .Multiballs("mb_soa")
+            .StartOrAddABallEvents = Array("tb_soa_hit{game.balls_in_play < 5}")
+            .BallCount = 1
+            .BallCountType = "add"
+            .ShootAgain = 0
+            .AddABallShootAgain = 0
+        End With
+    End With
+
+    'Shoot again for an added ball, a restart grace period, and enable and disable events
+    With CreateGlfMode("tb_mb_add", 1510)
+        .StartEvents = Array("tb_enable_mb_add")
+        .StopEvents = Array("tb_disable_mb_add")
+        With .BallSaves("add_any")
+            .AutoLaunch = True
+            .EnableEvents = Array("tb_mb_add_save")
+        End With
+        With .Multiballs("mb_add")
+            .StartEvents = Array("tb_start_mb_add")
+            .AddABallEvents = Array("tb_mb_add_ball")
+            .EnableEvents = Array("mode_tb_mb_add_started", "tb_mb_add_on")
+            .DisableEvents = Array("tb_mb_add_off")
+            .BallCount = 2
+            .ShootAgain = 0
+            .AddABallShootAgain = 8000
+            .AddABallHurryUpTime = 3000
+            .AddABallGracePeriod = 2000
+            .RestartGracePeriod = 5000
+        End With
+    End With
+
+    'Replaces the balls in play, which a hold is keeping
+    With CreateGlfMode("tb_mb_replace", 1520)
+        .StartEvents = Array("tb_enable_mb_replace")
+        .StopEvents = Array("tb_disable_mb_replace")
+        With .Multiballs("mb_replace")
+            .StartEvents = Array("tb_start_mb_replace")
+            .BallCount = 2
+            .ShootAgain = 0
+            .ReplaceBallsInPlay = True
         End With
     End With
 End Sub

@@ -181,6 +181,7 @@ Ball search is enabled but never starts on its own. A scenario starts one with
 | `carousel` | Modes `tb_carousel` and `tb_carousel_empty` |
 | `attract` | The attract mode |
 | `early_ball_save` | Modes `tb_bs_one`, `tb_bs_many`, `tb_bs_two`, `tb_bs_last`, `tb_bs_wait`, `tb_bs_delay` and `tb_bs_timed` (start with `tb_start_bs_one` and so on), each with one ball save. `TB_Outlane` rolls a ball in play over the outlane switch that makes an early save |
+| `multiball_add` | Modes `tb_mb_soa`, `tb_mb_add` and `tb_mb_replace` (start with `tb_enable_mb_soa` and so on), each with one multiball |
 | `lights` | Script lamps `tb_lamp_a`, `tb_lamp_b` (tag `tb_lamp_bank`) and `tb_lamp_c`, and modes `tb_lamps` and `tb_lamps_low` with a light player each. `TB_LampColor(name)` is the color a lamp shows |
 | `timers` | Mode `tb_timers`: timer `tb_clock`, driven by `tb_clock_start`, `_stop`, `_add`, `_add_many` and `_pause` |
 | `optional_shows` | Mode `tb_opt`: shots without a show or a light, the shot profile `default` and the show `on` |
